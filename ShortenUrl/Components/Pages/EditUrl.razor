@@ -1,0 +1,86 @@
+@page "/EditUrl/{Id}"
+@attribute [Authorize]
+@using Redis.OM
+@using Redis.OM.Searching
+@using ShortenUrl.Utils
+@inject RedisConnectionProvider Provider
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Edit URL page - ShortenUrl</PageTitle>
+
+<h1>Edit URL</h1>
+
+@if (_notFound)
+{
+    <p>URL not found.</p>
+}
+else if (_postUrl != null)
+{
+    <div class="card">
+        <div class="card-body">
+            <EditForm Model="_postUrl" OnValidSubmit="SubmitAsync" FormName="edit-url">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+                <div class="form-group">
+                    <label class="form-label" for="originalUrl">Original URL</label>
+                    <InputText id="originalUrl" class="form-control" @bind-Value="_postUrl.OriginalUrl" />
+                    <ValidationMessage For="() => _postUrl.OriginalUrl" class="text-danger" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="shortenUrl">Shorten URL</label>
+                    <InputText id="shortenUrl" class="form-control" @bind-Value="_postUrl.ShortenUrl" />
+                    <ValidationMessage For="() => _postUrl.ShortenUrl" class="text-danger" />
+                </div>
+                <button class="btn btn-primary" type="submit">Submit</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = default!;
+
+    private Urls? _postUrl;
+    private bool _notFound;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var existing = await Provider.RedisCollection<Urls>().FindByIdAsync(Id);
+        if (existing == null)
+        {
+            _notFound = true;
+            return;
+        }
+        // Edit a copy so unsaved changes never touch the stored entity.
+        _postUrl = new Urls
+        {
+            Id = existing.Id,
+            OriginalUrl = existing.OriginalUrl,
+            ShortenUrl = existing.ShortenUrl,
+        };
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_postUrl == null)
+        {
+            return;
+        }
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userEmail = ClaimUtils.GetEmail(state.User.Claims);
+        var repo = Provider.RedisCollection<Urls>();
+        var existing = await repo.FindByIdAsync(_postUrl.Id.ToString());
+        if (userEmail == null || existing == null || existing.CreatedBy != userEmail)
+        {
+            _notFound = true;
+            return;
+        }
+        existing.OriginalUrl = _postUrl.OriginalUrl;
+        existing.ShortenUrl = _postUrl.ShortenUrl;
+        await repo.UpdateAsync(existing);
+        await repo.SaveAsync();
+        Navigation.NavigateTo("/MyUrl");
+    }
+}

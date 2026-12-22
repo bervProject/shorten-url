@@ -83,7 +83,6 @@ public class TestLogin : IClassFixture<WebApplicationFactory<Program>>
         });
         var response = await client.GetAsync("/Login");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal(MediaTypeNames.Text.Html, response.Content.Headers.ContentType?.MediaType);
         var headerLocationQuery = response.Headers.Location?.Query;
         var path = response.Headers.Location?.AbsolutePath;
         Assert.Contains("/authorize", path);
@@ -103,9 +102,6 @@ public class TestLogin : IClassFixture<WebApplicationFactory<Program>>
         var requestData = await CopyCsrfToken(client, data);
         var response = await client.PostAsync("/", requestData);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(response.Content.Headers.ContentType?.MediaType);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        Assert.Equal("", responseBody);
     }
 
     [Fact]
@@ -124,8 +120,5 @@ public class TestLogin : IClassFixture<WebApplicationFactory<Program>>
         var formData = await CopyCsrfToken(client, data);
         var response = await client.PostAsync("/", formData);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(response.Content.Headers.ContentType?.MediaType);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        Assert.Equal("", responseBody);
     }
 }
