@@ -1,0 +1,75 @@
+@page "/MyUrl"
+@attribute [Authorize]
+@using Redis.OM
+@using Redis.OM.Searching
+@using ShortenUrl.Utils
+@inject RedisConnectionProvider Provider
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>My URLs - ShortenUrl</PageTitle>
+
+<div class="container">
+    <div class="row gy-3">
+        @foreach (var url in _urls)
+        {
+            <div class="col-6" @key="url.Id">
+                <div class="card">
+                    <div class="card-body">
+                        <h2>Shorten URL: @url.ShortenUrl</h2>
+                        <p>Original URL: <a href="@url.OriginalUrl">@url.OriginalUrl</a></p>
+                        <p>Visited: @url.VisitedCounter</p>
+                        <a class="btn btn-primary" href="/@Uri.EscapeDataString(url.ShortenUrl)" data-enhance-nav="false">Visit</a>
+                        <a class="btn btn-secondary" href="/EditUrl/@url.Id">Edit URL</a>
+                        <button type="button" class="btn btn-secondary" @onclick="() => CopyAsync(ShortUrl(url))">Copy Shorten URL</button>
+                        <button type="button" class="btn btn-secondary" @onclick="() => CopyAsync(url.OriginalUrl)">Copy Original URL</button>
+                        <button class="btn btn-danger" type="button" @onclick="() => DeleteAsync(url.Id.ToString())">Delete</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Urls> _urls = new();
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userEmail = ClaimUtils.GetEmail(state.User.Claims);
+        _urls = Provider.RedisCollection<Urls>()
+            .Where(x => x.CreatedBy == userEmail)
+            .OrderByDescending(x => x.VisitedCounter)
+            .ToList();
+    }
+
+    private string ShortUrl(Urls url) => Navigation.ToAbsoluteUri($"/{Uri.EscapeDataString(url.ShortenUrl)}").ToString();
+
+    private async Task CopyAsync(string text)
+    {
+        await JS.InvokeVoidAsync("copyToClipboard", text);
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        var repo = Provider.RedisCollection<Urls>();
+        var url = await repo.FindByIdAsync(id);
+        if (url == null)
+        {
+            return;
+        }
+        // Only the owner may delete.
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (url.CreatedBy != ClaimUtils.GetEmail(state.User.Claims))
+        {
+            return;
+        }
+        await repo.DeleteAsync(url);
+        await repo.SaveAsync();
+        await LoadAsync();
+    }
+}

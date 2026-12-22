@@ -74,7 +74,7 @@ N/A
 
 ### Prerequisites
 
-1. [.NET 6](https://dotnet.microsoft.com/en-us/download/dotnet/6.0)
+1. [.NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 2. Docker (Optional)
 
 ### Local installation

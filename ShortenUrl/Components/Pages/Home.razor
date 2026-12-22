@@ -1,0 +1,48 @@
+@page "/"
+@using Redis.OM
+@using Redis.OM.Searching
+@using ShortenUrl.Utils
+@inject RedisConnectionProvider Provider
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Home page - ShortenUrl</PageTitle>
+
+<div class="card">
+    <div class="card-body">
+        <EditForm Model="_postUrl" OnValidSubmit="SubmitAsync" FormName="create-url">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+            <div class="form-group">
+                <label class="form-label" for="originalUrl">Original URL</label>
+                <InputText id="originalUrl" class="form-control" @bind-Value="_postUrl.OriginalUrl" />
+                <ValidationMessage For="() => _postUrl.OriginalUrl" class="text-danger" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="shortenUrl">Shorten URL</label>
+                <InputText id="shortenUrl" class="form-control" @bind-Value="_postUrl.ShortenUrl" />
+                <ValidationMessage For="() => _postUrl.ShortenUrl" class="text-danger" />
+            </div>
+            <button class="btn btn-primary" type="submit">Submit</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private Urls _postUrl = new();
+
+    private async Task SubmitAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userEmail = ClaimUtils.GetEmail(state.User.Claims);
+        if (userEmail != null)
+        {
+            _postUrl.CreatedBy = userEmail;
+        }
+        var repo = Provider.RedisCollection<Urls>();
+        repo.Insert(_postUrl);
+        await repo.SaveAsync();
+        _postUrl = new Urls();
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+}

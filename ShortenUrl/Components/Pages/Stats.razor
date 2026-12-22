@@ -1,0 +1,43 @@
+@page "/Stats"
+@using Redis.OM
+@using Redis.OM.Searching
+@inject RedisConnectionProvider Provider
+
+<PageTitle>Stats - ShortenUrl</PageTitle>
+
+<div class="card">
+    <div class="card-body">
+        <h1 class="card-title">Statistics</h1>
+        <p class="card-text">Total URLs shortened: @_totalCreatedLink</p>
+        <h2>Top 10 URLs by the most visited URL</h2>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th scope="col">Short URL</th>
+                    <th scope="col">Counts</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var url in _mostVisitedUrls)
+                {
+                    <tr>
+                        <td>@url.ShortenUrl</td>
+                        <td>@url.VisitedCounter</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private int _totalCreatedLink;
+    private List<Urls> _mostVisitedUrls = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var repo = Provider.RedisCollection<Urls>();
+        _totalCreatedLink = await repo.CountAsync();
+        _mostVisitedUrls = repo.Where(x => x.VisitedCounter > 0).OrderByDescending(x => x.VisitedCounter).Take(10).ToList();
+    }
+}
